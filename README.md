@@ -86,10 +86,22 @@ Show that your project checks its LLM answers:
 [![LLM answers: confidence checked](https://img.shields.io/badge/LLM_answers-confidence_checked-2ea44f)](https://github.com/Loganwins/llm-confidence-action)
 ```
 
-## Related
+## The Proprioceptive lineup
 
-- [proprioceptive-confidence](https://pypi.org/project/proprioceptive-confidence/): the library underneath, with LangChain and LiteLLM adapters
-- [proprioceptive-mcp](https://pypi.org/project/proprioceptive-mcp/): lets coding agents ask your local model and see how sure it was
-- [Proprioceptive Lens](https://pypi.org/project/proprioceptive-lens/): see every word's confidence live, free to use
+Sense it, steer it, prove it: one research core, four steps.
+
+| Step | Product | What it does | Price |
+|---|---|---|---|
+| 1. Test | **This action** and the [confidence tools](https://github.com/Loganwins/proprioceptive-confidence) (pytest plugin, MCP server, library) | Catch shaky answers in tests, CI and agents | Free, MIT |
+| 2. See | [Proprioceptive Lens](https://proprioceptiveai.com/products/try-free/) | See how sure your local model is on every word, double-check shaky answers and steer it | Free to use |
+| 3. Verify | [Swarm](https://proprioceptiveai.com/products/swarm/) | Ask the swarm, get a receipt: consensus answers anyone can verify | Free during beta |
+| 4. Control | [Proprioceptor](https://proprioceptiveai.com/proprioceptor/) | On-prem sensing, control and verification for the AI you run | [Book a call](https://proprioceptiveai.com/products.html#consulting) |
+
+Behind all of it: [published research](https://proprioceptiveai.com/publications.html) and
+[research models](https://huggingface.co/LoganResearch).
+
+The packages underneath: [pytest-llm-confidence](https://pypi.org/project/pytest-llm-confidence/),
+[proprioceptive-confidence](https://pypi.org/project/proprioceptive-confidence/) (with LangChain, LiteLLM and Inspect
+adapters) and [proprioceptive-mcp](https://pypi.org/project/proprioceptive-mcp/).
 
 MIT licensed. Made by [Proprioceptive AI](https://proprioceptiveai.com).
