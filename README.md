@@ -17,7 +17,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
-      - uses: Loganwins/llm-confidence-action@v1
+      - uses: Loganwins/llm-confidence-action@v1.0.0
         with:
           tests: tests/llm
           model: llama3.2:1b
@@ -31,14 +31,15 @@ def test_capital(llm_confidence):
     llm_confidence.assert_confident(ans)      # fails if any word was below 80%
 ```
 
-Each run adds a table to the job summary:
+Each run adds a table to the job summary. This is a real run with `llama3.2:1b`
+([see it](https://github.com/Loganwins/proprioceptive-confidence/actions/runs/47250701297)):
 
 | | Test | Answer | Lowest word | Mean |
 |---|---|---|---|---|
-| ⚠️ | `tests/llm/test_answers.py::test_birth_year` | 1904 | "190" 66% | 78% |
-| ✅ | `tests/llm/test_answers.py::test_capital` | Paris | 97% | 97% |
+| ⚠️ | `test_answers.py::test_birth_year` | 1904 | "190" 50% | 75% |
+| ✅ | `test_answers.py::test_capital` | Paris. | 99% | 99% |
 
-*(Illustrative; real numbers depend on your model.)*
+Einstein was born in 1879. The model was guessing, and its own probabilities said so.
 
 ## Inputs
 
@@ -62,7 +63,7 @@ Tests fail rather than skip if the model server can't be reached, so a broken se
 ## Testing a hosted model
 
 ```yaml
-      - uses: Loganwins/llm-confidence-action@v1
+      - uses: Loganwins/llm-confidence-action@v1.0.0
         with:
           install-ollama: false
           api: openai
