@@ -42,10 +42,22 @@ inputs:
     description: "Extra pip arguments for your project's dependencies, e.g. '-r requirements.txt' or '-e .'"
     required: false
     default: ""
+  baseline:
+    description: "Path to a committed baseline file. A test fails when its confidence drops more than baseline-tolerance below it."
+    required: false
+    default: ""
+  baseline-tolerance:
+    description: "How far the lowest word probability may fall below the baseline, from 0 to 1."
+    required: false
+    default: "0.10"
+  update-baseline:
+    description: "Write this run's confidence into the baseline file instead of comparing (then commit or upload it)."
+    required: false
+    default: "false"
   plugin-version:
     description: "pip version specifier for pytest-llm-confidence."
     required: false
-    default: ">=0.1.0"
+    default: ">=0.2.0"
 
 outputs:
   checks:
@@ -112,11 +124,18 @@ runs:
         LLMC_API: ${{ inputs.api }}
         LLMC_BASE_URL: ${{ inputs.base-url }}
         LLMC_REPORT: ${{ steps.paths.outputs.report }}
+        LLMC_BASELINE: ${{ inputs.baseline }}
+        LLMC_BASELINE_TOLERANCE: ${{ inputs.baseline-tolerance }}
+        LLMC_UPDATE_BASELINE: ${{ inputs.update-baseline }}
       run: |
         args=(--llm-confidence-model "$LLMC_MODEL" --llm-confidence-threshold "$LLMC_THRESHOLD"
               --llm-confidence-api "$LLMC_API" --llm-confidence-strict --llm-confidence-report "$LLMC_REPORT")
         [ -n "$LLMC_BASE_URL" ] && args+=(--llm-confidence-base-url "$LLMC_BASE_URL")
         [ "$LLMC_DOUBLE_CHECK" = "true" ] && args+=(--llm-confidence-double-check)
+        if [ -n "$LLMC_BASELINE" ]; then
+          args+=(--llm-confidence-baseline "$LLMC_BASELINE" --llm-confidence-baseline-tolerance "$LLMC_BASELINE_TOLERANCE")
+          [ "$LLMC_UPDATE_BASELINE" = "true" ] && args+=(--llm-confidence-update-baseline)
+        fi
         # Word splitting is intended: LLMC_TESTS holds pytest arguments.
         python -m pytest $LLMC_TESTS "${args[@]}"
 

@@ -17,7 +17,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
-      - uses: Loganwins/llm-confidence-action@v1.0.0
+      - uses: Loganwins/llm-confidence-action@v1.1.0
         with:
           tests: tests/llm
           model: llama3.2:1b
@@ -54,16 +54,36 @@ Einstein was born in 1879. The model was guessing, and its own probabilities sai
 | `base-url` | Ollama on the runner | Your own model server instead |
 | `python-version` | `3.12` | Empty to use the runner's Python |
 | `install` | | Extra pip arguments for your project, e.g. `-r requirements.txt` or `-e .` |
-| `plugin-version` | `>=0.1.0` | pip version specifier for pytest-llm-confidence |
+| `baseline` | | Committed baseline file; fail when confidence drops below it |
+| `baseline-tolerance` | `0.10` | Allowed drop in the lowest word probability |
+| `update-baseline` | `false` | Write the baseline instead of comparing |
+| `plugin-version` | `>=0.2.0` | pip version specifier for pytest-llm-confidence |
 
 Outputs: `checks`, `shaky` and `report` (path to a JSON report of every check).
 
 Tests fail rather than skip if the model server can't be reached, so a broken setup never passes quietly.
 
+## Catch confidence drops
+
+A model upgrade, a different quantization or a prompt change can leave answers right but much less sure. Save a
+baseline once (run with `update-baseline: true`, then commit the file), and every later run fails a test whose
+confidence fell more than 10 points below it:
+
+```yaml
+      - uses: Loganwins/llm-confidence-action@v1.1.0
+        with:
+          tests: tests/llm
+          model: llama3.2:1b
+          baseline: tests/llm/llm-baseline.json
+          baseline-tolerance: "0.10"
+```
+
+The job summary lists each check against its baseline.
+
 ## Testing a hosted model
 
 ```yaml
-      - uses: Loganwins/llm-confidence-action@v1.0.0
+      - uses: Loganwins/llm-confidence-action@v1.1.0
         with:
           install-ollama: false
           api: openai
