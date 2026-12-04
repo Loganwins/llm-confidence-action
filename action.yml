@@ -1,0 +1,130 @@
+name: "LLM Confidence Check"
+description: "Fail CI when your LLM wasn't sure of its answer. Runs pytest with pytest-llm-confidence against a local Ollama model."
+author: "Proprioceptive AI"
+branding:
+  icon: "check-circle"
+  color: "blue"
+
+inputs:
+  tests:
+    description: "Arguments for pytest: test paths, -k filters and so on."
+    required: false
+    default: "tests"
+  model:
+    description: "Model to test against. With install-ollama, it is pulled before the tests run."
+    required: false
+    default: "llama3.2"
+  threshold:
+    description: "Lowest acceptable word probability, from 0 to 1."
+    required: false
+    default: "0.8"
+  double-check:
+    description: "Re-ask shaky short answers and report whether the second answer agrees."
+    required: false
+    default: "false"
+  install-ollama:
+    description: "Install and start Ollama on the runner. Set to false when base-url points at your own server."
+    required: false
+    default: "true"
+  api:
+    description: "ollama, or openai for any OpenAI-compatible server that returns logprobs."
+    required: false
+    default: "ollama"
+  base-url:
+    description: "Model server URL. Empty means Ollama on this runner."
+    required: false
+    default: ""
+  python-version:
+    description: "Python version to set up. Empty means use the runner's Python."
+    required: false
+    default: "3.12"
+  install:
+    description: "Extra pip arguments for your project's dependencies, e.g. '-r requirements.txt' or '-e .'"
+    required: false
+    default: ""
+  plugin-version:
+    description: "pip version specifier for pytest-llm-confidence."
+    required: false
+    default: ">=0.1.0"
+
+outputs:
+  checks:
+    description: "Number of confidence checks that ran."
+    value: ${{ steps.summary.outputs.checks }}
+  shaky:
+    description: "Number of checks where the model wasn't sure."
+    value: ${{ steps.summary.outputs.shaky }}
+  report:
+    description: "Path to the JSON report of every check."
+    value: ${{ steps.paths.outputs.report }}
+
+runs:
+  using: "composite"
+  steps:
+    - id: paths
+      shell: bash
+      run: echo "report=$RUNNER_TEMP/llm-confidence-report.json" >> "$GITHUB_OUTPUT"
+
+    - if: inputs.python-version != ''
+      uses: actions/setup-python@v6
+      with:
+        python-version: ${{ inputs.python-version }}
+
+    - name: Install and start Ollama
+      if: inputs.install-ollama == 'true'
+      shell: bash
+      env:
+        LLMC_MODEL: ${{ inputs.model }}
+      run: |
+        if ! command -v ollama >/dev/null 2>&1; then
+          curl -fsSL https://ollama.com/install.sh | sh
+        fi
+        if ! curl -sf http://127.0.0.1:11434/api/version >/dev/null; then
+          nohup ollama serve > "$RUNNER_TEMP/ollama.log" 2>&1 &
+        fi
+        for i in $(seq 1 60); do
+          curl -sf http://127.0.0.1:11434/api/version >/dev/null && break
+          sleep 1
+        done
+        curl -sf http://127.0.0.1:11434/api/version || { echo "::error::Ollama did not start"; cat "$RUNNER_TEMP/ollama.log" || true; exit 1; }
+        echo
+        ollama pull "$LLMC_MODEL"
+
+    - name: Install pytest-llm-confidence
+      shell: bash
+      env:
+        LLMC_PLUGIN_VERSION: ${{ inputs.plugin-version }}
+        LLMC_INSTALL: ${{ inputs.install }}
+      run: |
+        python -m pip install --disable-pip-version-check "pytest-llm-confidence${LLMC_PLUGIN_VERSION}"
+        if [ -n "$LLMC_INSTALL" ]; then
+          # Word splitting is intended: this holds pip arguments.
+          python -m pip install --disable-pip-version-check $LLMC_INSTALL
+        fi
+
+    - name: Run tests with confidence checks
+      shell: bash
+      env:
+        LLMC_TESTS: ${{ inputs.tests }}
+        LLMC_MODEL: ${{ inputs.model }}
+        LLMC_THRESHOLD: ${{ inputs.threshold }}
+        LLMC_DOUBLE_CHECK: ${{ inputs.double-check }}
+        LLMC_API: ${{ inputs.api }}
+        LLMC_BASE_URL: ${{ inputs.base-url }}
+        LLMC_REPORT: ${{ steps.paths.outputs.report }}
+      run: |
+        args=(--llm-confidence-model "$LLMC_MODEL" --llm-confidence-threshold "$LLMC_THRESHOLD"
+              --llm-confidence-api "$LLMC_API" --llm-confidence-strict --llm-confidence-report "$LLMC_REPORT")
+        [ -n "$LLMC_BASE_URL" ] && args+=(--llm-confidence-base-url "$LLMC_BASE_URL")
+        [ "$LLMC_DOUBLE_CHECK" = "true" ] && args+=(--llm-confidence-double-check)
+        # Word splitting is intended: LLMC_TESTS holds pytest arguments.
+        python -m pytest $LLMC_TESTS "${args[@]}"
+
+    - name: Write the job summary
+      id: summary
+      if: always()
+      shell: bash
+      env:
+        LLMC_REPORT: ${{ steps.paths.outputs.report }}
+        LLMC_MODEL: ${{ inputs.model }}
+      run: python "$GITHUB_ACTION_PATH/summary.py"
